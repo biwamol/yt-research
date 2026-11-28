@@ -70,6 +70,11 @@ main{min-width:0;display:flex;flex-direction:column;gap:14px}
 .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .title{font-weight:700;font-size:14px;line-height:1.4;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .title:hover{text-decoration:underline}
+.ja{font-size:13px;font-weight:700;line-height:1.4;color:var(--ink);margin:0}
+.ja.pending{color:var(--sub);font-weight:400}
+.orig{font-weight:400!important;font-size:12px!important;color:var(--sub)}
+.jaToggle{white-space:nowrap}
+.jaToggle[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .ch{font-size:12px;color:var(--sub);display:flex;gap:6px;flex-wrap:wrap}
 .ch a{text-decoration:none}.ch a:hover{text-decoration:underline}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:auto;padding-top:6px;border-top:1px dashed var(--line)}
@@ -263,6 +268,7 @@ details.guide li{margin:6px 0}
       <option value="date">新しい順</option>
       <option value="like">高評価率</option>
     </select>
+    <button class="btn jaToggle" id="jaToggle" type="button" aria-pressed="true">日本語訳</button>
     <div class="viewsel" role="group" aria-label="表示"><button type="button" id="vDetail" aria-pressed="true">詳細</button><button type="button" id="vWall" aria-pressed="false">サムネだけ</button></div>
     <button class="btn" id="csv" type="button">CSV</button>
   </div>
@@ -526,7 +532,7 @@ function card(x){
     b.textContent = x.ratio>=10 ? "大当たり 登録者の"+fmt(x.ratio)+"倍" : "伸びてる 登録者の"+x.ratio.toFixed(1)+"倍";
     th.appendChild(b);
   }
-  th.addEventListener("click", ()=>{ $("lbImg").src = x.big || x.thumb; $("lbTitle").textContent = x.title;
+  th.addEventListener("click", ()=>{ $("lbImg").src = x.big || x.thumb; $("lbTitle").textContent = (trCache[x.title] && trCache[x.title]!==x.title ? trCache[x.title]+" ／ " : "")+x.title;
     $("lbStats").textContent = x.channel+" ・ 登録者 "+(x.subs==null?"非公開":fmt(x.subs))+" ・ "+fmt(x.views)+"回再生 ・ "+ago(x.published);
     $("lbYt").href = "https://www.youtube.com/watch?v="+encodeURIComponent(x.id);
     $("lbTr").href = "https://translate.google.com/?sl=auto&tl=ja&op=translate&text="+encodeURIComponent(x.title);
@@ -535,7 +541,11 @@ function card(x){
 
   const body = document.createElement("div"); body.className="body";
   const a = document.createElement("a"); a.className="title"; a.href="https://www.youtube.com/watch?v="+encodeURIComponent(x.id); a.target="_blank"; a.rel="noopener"; a.textContent = x.title; a.title = x.title;
-  body.appendChild(a);
+  if(jaOn && needsTr(x.title)){
+    const ja = document.createElement("p"); ja.className="ja"; ja.dataset.src = x.title;
+    if(trCache[x.title]){ ja.textContent = trCache[x.title]; } else { ja.textContent = "翻訳中…"; ja.classList.add("pending"); }
+    a.classList.add("orig"); body.append(ja, a);
+  } else body.appendChild(a);
   const ch = document.createElement("div"); ch.className="ch";
   const ca = document.createElement("a"); ca.href="https://www.youtube.com/channel/"+encodeURIComponent(x.channelId); ca.target="_blank"; ca.rel="noopener"; ca.textContent = x.channel;
   const cs = document.createElement("span"); cs.textContent = "登録者 "+(x.subs==null?"非公開":fmt(x.subs));
@@ -553,7 +563,7 @@ function card(x){
 
   const ac = document.createElement("div"); ac.className="actions";
   const tr = document.createElement("a"); tr.className="tr"; tr.target="_blank"; tr.rel="noopener";
-  tr.href = "https://translate.google.com/?sl=auto&tl=ja&op=translate&text="+encodeURIComponent(x.title); tr.textContent = "タイトルを翻訳";
+  tr.href = "https://translate.google.com/?sl=auto&tl=ja&op=translate&text="+encodeURIComponent(x.title); tr.textContent = "Google翻訳で開く";
   const lk = document.createElement("span"); lk.className="tr"; lk.textContent = x.likeRate==null ? "" : "高評価率 "+(x.likeRate*100).toFixed(1)+"%";
   const star = document.createElement("button"); star.type="button"; star.className="star"; star.textContent="★"; star.title="保存";
   const setStar = ()=>star.setAttribute("aria-pressed", String(!!saved[x.id]));
@@ -569,6 +579,7 @@ function render(){
   const list = sorted(currentList());
   const g = $("grid"); g.textContent = "";
   list.forEach(x=>g.appendChild(card(x)));
+  if(jaOn && !$("grid").classList.contains("wall")) translateVisible();
   const has = view==="saved" ? true : (items.length>0 || lastParams);
   $("empty").hidden = view==="saved" || !!lastParams;
   $("resultBar").hidden = !has;
@@ -606,16 +617,46 @@ function collapsePanel(){ if(!narrow.matches) return; $("summaryText").textConte
 $("openPanel").addEventListener("click", ()=>{ $("panel").classList.remove("collapsed"); });
 /* 表示切替 */
 function setWall(on){ $("grid").classList.toggle("wall", on); $("vWall").setAttribute("aria-pressed", String(on)); $("vDetail").setAttribute("aria-pressed", String(!on)); store.set("wall", on); }
-$("vDetail").addEventListener("click", ()=>setWall(false));
+$("vDetail").addEventListener("click", ()=>{ setWall(false); render(); });
 $("vWall").addEventListener("click", ()=>setWall(true));
 setWall(store.get("wall", false));
+
+/* タイトルの日本語訳（Google翻訳。結果はこの端末に覚えておく） */
+let trCache = store.get("tr", {});
+let jaOn = store.get("jaOn", true);
+const trFail = new Set();
+function needsTr(t){ return !/[\u3040-\u30ff\u3400-\u9fff]/.test(t); }
+async function tr1(t){
+  const u = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ja&dt=t&q="+encodeURIComponent(t);
+  const r = await fetch(u); if(!r.ok) throw new Error(r.status);
+  const j = await r.json(); return (j[0]||[]).map(x=>x[0]).join("");
+}
+let trBusy = false;
+async function translateVisible(){
+  if(trBusy) return; trBusy = true;
+  try{
+    const todo = [...new Set([...document.querySelectorAll(".ja.pending")].map(e=>e.dataset.src))].filter(t=>!trCache[t] && !trFail.has(t));
+    let i = 0, failed = 0;
+    const worker = async ()=>{ while(i < todo.length){ const t = todo[i++];
+      try{ trCache[t] = await tr1(t); }catch(e){ trFail.add(t); failed++; }
+      document.querySelectorAll(".ja.pending").forEach(el=>{ if(el.dataset.src===t){ if(trCache[t]){ el.textContent = trCache[t]; el.classList.remove("pending"); } else { el.textContent = "（翻訳できませんでした。下の「Google翻訳で開く」から見られます）"; } } });
+    } };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    const keys = Object.keys(trCache); if(keys.length > 3000) keys.slice(0, keys.length-3000).forEach(k=>delete trCache[k]);
+    store.set("tr", trCache);
+  } finally { trBusy = false; }
+  if(document.querySelector(".ja.pending") && [...document.querySelectorAll(".ja.pending")].some(e=>!trCache[e.dataset.src] && !trFail.has(e.dataset.src))) translateVisible();
+}
+function setJa(on){ jaOn = on; store.set("jaOn", on); $("jaToggle").setAttribute("aria-pressed", String(on)); }
+setJa(jaOn);
+$("jaToggle").addEventListener("click", ()=>{ setJa(!jaOn); render(); });
 
 /* CSV */
 $("csv").addEventListener("click", ()=>{
   const list = sorted(currentList());
-  const head = ["タイトル","チャンネル","登録者","再生数","登録者比","1日あたり再生","高評価率","長さ(秒)","公開日","URL"];
+  const head = ["タイトル","日本語訳","チャンネル","登録者","再生数","登録者比","1日あたり再生","高評価率","長さ(秒)","公開日","URL"];
   const esc = v => { const s = v==null?"":String(v); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
-  const rows = list.map(x=>[x.title,x.channel,x.subs,x.views,x.ratio?.toFixed(2),Math.round(x.perDay),x.likeRate!=null?(x.likeRate*100).toFixed(2)+"%":"",x.dur,x.published.slice(0,10),"https://www.youtube.com/watch?v="+x.id].map(esc).join(","));
+  const rows = list.map(x=>[x.title,trCache[x.title]||"",x.channel,x.subs,x.views,x.ratio?.toFixed(2),Math.round(x.perDay),x.likeRate!=null?(x.likeRate*100).toFixed(2)+"%":"",x.dur,x.published.slice(0,10),"https://www.youtube.com/watch?v="+x.id].map(esc).join(","));
   const blob = new Blob(["﻿"+head.join(",")+"\n"+rows.join("\n")], {type:"text/csv"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   a.download = "youtube_research_"+new Date().toISOString().slice(0,10)+".csv"; a.click();
