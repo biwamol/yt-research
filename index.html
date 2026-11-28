@@ -205,13 +205,13 @@ details.guide li{margin:6px 0}
     <label for="cat">YouTubeのカテゴリ</label>
     <select id="cat">
       <option value="">指定なし</option>
-      <option value="27">教育</option>
+      <option value="27" data-nochart="1">教育</option>
       <option value="28">科学と技術</option>
       <option value="26">ハウツーとスタイル</option>
       <option value="24">エンターテイメント</option>
       <option value="1">映画とアニメ</option>
       <option value="22">ブログ</option>
-      <option value="19">旅行とイベント</option>
+      <option value="19" data-nochart="1">旅行とイベント</option>
       <option value="2">自動車と乗り物</option>
       <option value="15">ペットと動物</option>
       <option value="20">ゲーム</option>
@@ -359,6 +359,8 @@ function setMode(m){
   $("lang").disabled = m==="chart";
   $("regionHint").textContent = m==="chart" ? "急上昇は国ごとのランキングです（国の指定が必要、上位最大200本）。キーワードやジャンルでは絞れません。" : "海外の動画を探すときは「言語」が一番効きます。国は「その国で見られる動画」という意味です。";
   if(m==="chart" && !$("region").value) $("region").value = "US";
+  [...$("cat").options].forEach(o=>{ if(o.dataset.nochart){ o.disabled = m==="chart"; o.textContent = o.textContent.replace(/（急上昇では使えません）$/,"") + (m==="chart" ? "（急上昇では使えません）" : ""); } });
+  if(m==="chart" && $("cat").selectedOptions[0]?.disabled) $("cat").value = "";
   $("cost").textContent = m==="chart" ? "1回 約2ポイント" : "1回 約102ポイント（1日 約90回まで）";
 }
 
@@ -390,6 +392,7 @@ async function api(path, params){
       chartNotFound:"この国とカテゴリの組み合わせでは急上昇ランキングがありません。カテゴリを「指定なし」にしてみてください。",
       invalidRegionCode:"この国は指定できません。別の国を選んでください。"
     };
+    if(path==="videos" && params.chart && (reason==="notFound" || res.status===404)) throw {msg:"この国の急上昇では、このカテゴリは使えません。カテゴリを「指定なし」か別のものにしてください。教育系の動画は「キーワード」モードで探せます。"};
     throw {msg: map[reason] || ("YouTubeからエラーが返りました: "+(j.error?.message || res.status))};
   }
   return j;
