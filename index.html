@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="動画リサーチ">
+<meta name="theme-color" content="#1f7a5a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>伸びてる動画リサーチ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* レイアウト: 左に条件パネル、右にサムネのグリッド。狭い画面では縦積み */
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --ink:#1d2421; --sub:#5d6a64; --line:#d9dfdb;
+  --accent:#1f7a5a; --accent-ink:#ffffff; --warm:#d9822b; --hot:#c8402f; --chip:#e7eee9;
+  --font:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141917; --panel:#1d2421; --ink:#e7ece9; --sub:#9aa8a1; --line:#2f3935;
+  --accent:#4cc08f; --accent-ink:#0d1512; --warm:#f0a35a; --hot:#ff7a66; --chip:#26302c; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.55}
+a{color:inherit}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:calc(14px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 14px max(20px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:900;letter-spacing:.02em}
+header .tabs{display:flex;gap:6px;margin-left:auto}
+.tab{border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.quota{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.wrap{display:grid;grid-template-columns:300px 1fr;gap:20px;padding:20px;align-items:start}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+aside{min-width:0}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:14px;position:sticky;top:70px}
+@media (max-width:860px){aside{position:static}}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label,.lbl{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.04em}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:4px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.mode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mode button{border:0;background:transparent;color:var(--ink);padding:8px;cursor:pointer;font:inherit;font-weight:700}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+.go:disabled{opacity:.5;cursor:wait}
+.hint{font-size:12px;color:var(--sub);margin:0}
+.cost{font-size:12px;color:var(--sub);text-align:center}
+main{min-width:0;display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.bar .grow{flex:1}
+.bar select{width:auto}
+.btn{white-space:nowrap;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.status{font-size:13px;color:var(--sub)}
+.error{background:color-mix(in srgb,var(--hot) 12%,var(--panel));border:1px solid var(--hot);color:var(--ink);border-radius:10px;padding:12px 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{position:relative;aspect-ratio:16/9;background:#000;cursor:zoom-in;display:block;border:0;padding:0;width:100%}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:1px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+.badge{position:absolute;left:6px;top:6px;font-size:12px;font-weight:900;padding:2px 8px;border-radius:4px;color:#fff}
+.b-hot{background:var(--hot)} .b-up{background:var(--warm)}
+.body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.title{font-weight:700;font-size:14px;line-height:1.4;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.title:hover{text-decoration:underline}
+.ch{font-size:12px;color:var(--sub);display:flex;gap:6px;flex-wrap:wrap}
+.ch a{text-decoration:none}.ch a:hover{text-decoration:underline}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:auto;padding-top:6px;border-top:1px dashed var(--line)}
+.stat{display:flex;flex-direction:column}
+.stat b{font-size:15px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--sub)}
+.stat.key b{color:var(--accent)}
+.actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.star{border:0;background:transparent;cursor:pointer;font-size:18px;color:var(--sub);padding:0 2px;line-height:1}
+.star[aria-pressed="true"]{color:var(--warm)}
+.tr{font-size:12px;color:var(--sub)}
+.more{align-self:center}
+details.guide{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+details.guide summary{cursor:pointer;font-weight:900}
+details.guide ol{padding-left:1.4em;margin:10px 0}
+details.guide li{margin:6px 0}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--sub)}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:20;padding:20px}
+.lightbox img{max-width:min(1280px,100%);max-height:85vh;border-radius:6px}
+.lightbox p{color:#fff;margin:0;max-width:1280px;text-align:center}
+.guidewrap{padding:20px 20px 0}
+.summary{display:none}
+.viewsel{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.viewsel button{border:0;background:transparent;color:var(--ink);padding:6px 10px;font:inherit;cursor:pointer}
+.viewsel button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.grid.wall{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.grid.wall .body{display:none}
+.grid.wall .card{border-radius:6px}
+.lb-links{display:flex;gap:10px}
+.lb-links a{color:#fff;background:rgba(255,255,255,.15);padding:8px 14px;border-radius:999px;text-decoration:none}
+@media (max-width:860px){
+  .wrap{padding:12px max(12px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:12px}
+  .guidewrap{padding:12px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+  header{gap:8px}
+  header h1{font-size:16px}
+  header .tabs{margin-left:0;width:100%}
+  header .tabs .tab{flex:1;padding:8px}
+  .quota{margin-left:auto}
+  input,select{font-size:16px;padding:9px 10px}
+  .chip{padding:7px 12px;font-size:14px}
+  .mode button{padding:10px}
+  .go{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:14px;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  aside.collapsed>*:not(.summary){display:none}
+  aside.collapsed .summary{display:flex}
+  .summary{align-items:center;gap:10px}
+  .summary p{margin:0;flex:1;min-width:0;font-size:13px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .summary .btn{padding:9px 14px;font-weight:700}
+  .grid{grid-template-columns:1fr;gap:12px}
+  .grid.wall{grid-template-columns:1fr 1fr;gap:6px}
+  .grid.wall .badge{font-size:10px;padding:1px 5px}
+  .star{font-size:24px;padding:4px}
+  .tr{padding:4px 0}
+  .bar{padding:10px 12px;gap:8px}
+  .bar .grow{flex-basis:100%}
+  .bar select{flex:1 1 100%;min-width:0}
+  .bar .lbl{display:none}
+  .bar .viewsel{flex:1}
+  .bar .viewsel button{flex:1;padding:8px}
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>伸びてる動画リサーチ</h1>
+  <span class="quota" id="quota"></span>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabSearch" aria-selected="true">検索結果</button>
+    <button class="tab" role="tab" id="tabSaved" aria-selected="false">保存した動画 <span id="savedCount">0</span></button>
+  </div>
+</header>
+
+<div class="guidewrap">
+  <details class="guide" id="guide">
+    <summary>はじめに: APIキーの取り方（無料・5分ほど）</summary>
+    <ol>
+      <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> を開き、ふだん使っているGoogleアカウントでログインします（初回は利用規約に同意）。</li>
+      <li>画面上部の「プロジェクトを選択」から「新しいプロジェクト」を押し、名前（例: youtube-research）を入れて「作成」します。</li>
+      <li>左上のメニュー「APIとサービス」→「ライブラリ」で「YouTube Data API v3」を検索して開き、「有効にする」を押します。</li>
+      <li>「APIとサービス」→「認証情報」→ 上の「＋認証情報を作成」→「APIキー」を選ぶと、キー（AIza で始まる文字列）が表示されます。</li>
+      <li>安全のため、そのキーの編集画面で「APIの制限」→「キーを制限」→「YouTube Data API v3」だけにチェックして保存します。「アプリケーションの制限」は「なし」のままで動きます。より安全にしたい場合は「ウェブサイト」を選び、<code>https://biwamol.github.io/*</code> を追加してください（このページ以外からキーが使えなくなります）。</li>
+      <li>キーをコピーして、このページの「APIキー」欄に貼り付けて「保存」を押せば準備完了です。スマホでも同じ手順でできます。</li>
+    </ol>
+    <p class="hint">支払い情報の登録は不要です。無料枠は1日10,000ポイントで、キーワード検索1回が約102ポイント（1日およそ90回）、急上昇は1回わずか2ポイントです。毎日 日本時間の17時（夏は16時）にリセットされます。キーは他人に見せないでください。</p>
+  </details>
+</div>
+<div class="wrap">
+<aside id="panel">
+  <div class="summary"><p id="summaryText"></p><button class="btn" id="openPanel" type="button">条件を変える</button></div>
+  <div class="field">
+    <label for="apiKey">APIキー</label>
+    <div style="display:flex;gap:6px">
+      <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off">
+      <button class="btn" id="saveKey" type="button">保存</button>
+    </div>
+    <p class="hint" id="keyState">キーはこの端末のブラウザ内にだけ保存されます。</p>
+  </div>
+
+  <div class="mode" role="group" aria-label="探し方">
+    <button type="button" id="modeSearch" aria-pressed="true">キーワード</button>
+    <button type="button" id="modeChart" aria-pressed="false">急上昇</button>
+  </div>
+
+  <div class="field" id="genreBox">
+    <span class="lbl">ジャンル</span>
+    <div class="chips" id="genres"></div>
+  </div>
+
+  <div class="field" id="qBox">
+    <label for="q">キーワード（自由に変えてOK）</label>
+    <input id="q" type="text" placeholder="例: how does it work">
+    <p class="hint">「A | B」でどちらか、「-shorts」で除外できます。</p>
+  </div>
+
+  <div class="row2">
+    <div class="field">
+      <label for="lang">言語</label>
+      <select id="lang"></select>
+    </div>
+    <div class="field">
+      <label for="region">国</label>
+      <select id="region"></select>
+    </div>
+  </div>
+  <p class="hint" id="regionHint">海外の動画を探すときは「言語」が一番効きます。国は「その国で見られる動画」という意味です。</p>
+
+  <div class="field">
+    <label for="cat">YouTubeのカテゴリ</label>
+    <select id="cat">
+      <option value="">指定なし</option>
+      <option value="27">教育</option>
+      <option value="28">科学と技術</option>
+      <option value="26">ハウツーとスタイル</option>
+      <option value="24">エンターテイメント</option>
+      <option value="1">映画とアニメ</option>
+      <option value="22">ブログ</option>
+      <option value="19">旅行とイベント</option>
+      <option value="2">自動車と乗り物</option>
+      <option value="15">ペットと動物</option>
+      <option value="20">ゲーム</option>
+    </select>
+  </div>
+
+  <div class="row2" id="searchOpts">
+    <div class="field">
+      <label for="period">公開時期</label>
+      <select id="period">
+        <option value="7">1週間以内</option>
+        <option value="30" selected>1か月以内</option>
+        <option value="90">3か月以内</option>
+        <option value="365">1年以内</option>
+        <option value="0">指定なし</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="dur">長さ</label>
+      <select id="dur">
+        <option value="noshort" selected>3分以下を除く</option>
+        <option value="any">すべて</option>
+        <option value="medium">4〜20分</option>
+        <option value="long">20分以上</option>
+        <option value="short">3分以下だけ</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="maxSubs">チャンネルの登録者数</label>
+    <select id="maxSubs">
+      <option value="0">指定なし</option>
+      <option value="10000">1万人以下</option>
+      <option value="100000">10万人以下</option>
+      <option value="1000000">100万人以下</option>
+    </select>
+    <p class="hint">小さいチャンネルなのに伸びた動画を探すときに絞ります。</p>
+  </div>
+
+  <button class="go" id="go" type="button">探す</button>
+  <div class="cost" id="cost"></div>
+</aside>
+
+<main>
+
+  <div class="bar" id="resultBar" hidden>
+    <span class="status grow" id="status"></span>
+    <label class="lbl" for="sort">並べ替え</label>
+    <select id="sort">
+      <option value="ratio">登録者比（伸び率）</option>
+      <option value="perDay">1日あたり再生</option>
+      <option value="views">再生数</option>
+      <option value="date">新しい順</option>
+      <option value="like">高評価率</option>
+    </select>
+    <div class="viewsel" role="group" aria-label="表示"><button type="button" id="vDetail" aria-pressed="true">詳細</button><button type="button" id="vWall" aria-pressed="false">サムネだけ</button></div>
+    <button class="btn" id="csv" type="button">CSV</button>
+  </div>
+
+  <div class="error" id="error" hidden></div>
+  <div class="empty" id="empty">左で条件を選んで「探す」を押すと、伸びている動画のサムネイルがここに並びます。<br>まずは上の「はじめに」でAPIキーを用意してください。</div>
+  <div class="grid" id="grid"></div>
+  <button class="btn more" id="more" type="button" hidden>もっと読み込む（約102ポイント）</button>
+</main>
+</div>
+
+<div class="lightbox" id="lb" hidden>
+  <img id="lbImg" alt="">
+  <p id="lbTitle"></p>
+  <p id="lbStats" style="font-size:13px;opacity:.85"></p>
+  <div class="lb-links"><a id="lbYt" href="#" target="_blank" rel="noopener">YouTubeで開く</a><a id="lbTr" href="#" target="_blank" rel="noopener">タイトルを翻訳</a></div>
+  <p style="font-size:12px;opacity:.7">画像の外をタップで閉じる</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("ytr_"+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("ytr_"+k, JSON.stringify(v)); }catch(e){} }
+};
+
+/* ジャンル: 言語ごとのキーワード */
+const GENRES = [
+  {id:"zukai", name:"図解・仕組み", q:{en:"how does it work animation", ja:"仕組み 解説 アニメーション", es:"cómo funciona animación", pt:"como funciona animação", de:"wie funktioniert animation", fr:"comment ça marche animation", ko:"원리 애니메이션"}},
+  {id:"moshi", name:"もし系", q:{en:"what if", ja:"もしも", es:"qué pasaría si", pt:"e se", de:"was wäre wenn", fr:"et si", ko:"만약"}},
+  {id:"eng", name:"工学・インフラ", q:{en:"engineering explained infrastructure", ja:"インフラ 解説", es:"ingeniería explicada", pt:"engenharia explicada", de:"ingenieurwesen erklärt", fr:"ingénierie expliquée", ko:"공학 설명"}},
+  {id:"inside", name:"中身・断面", q:{en:"what's inside | cross section", ja:"中身 断面", es:"qué hay dentro", pt:"o que tem dentro", de:"was ist drin", fr:"qu'y a-t-il à l'intérieur", ko:"속 단면"}},
+  {id:"sci", name:"科学・雑学", q:{en:"science explained", ja:"科学 解説 雑学", es:"ciencia explicada", pt:"ciência explicada", de:"wissenschaft erklärt", fr:"science expliquée", ko:"과학 설명"}},
+  {id:"build", name:"建築・家づくり", q:{en:"building a house timelapse | how houses are built", ja:"家 建てる 工程", es:"construcción de casa", pt:"construção de casa", de:"hausbau", fr:"construction maison", ko:"집 짓기"}},
+  {id:"days", name:"◯日でやってみた", q:{en:"100 days", ja:"100日", es:"100 días", pt:"100 dias", de:"100 tage", fr:"100 jours", ko:"100일"}},
+  {id:"body", name:"体・健康のしくみ", q:{en:"human body explained animation", ja:"体の仕組み 解説", es:"cuerpo humano explicado", pt:"corpo humano explicado", de:"menschlicher körper erklärt", fr:"corps humain expliqué", ko:"인체 원리"}},
+  {id:"free", name:"自由入力", q:{}}
+];
+const LANGS = [["en","英語"],["ja","日本語"],["es","スペイン語"],["pt","ポルトガル語"],["de","ドイツ語"],["fr","フランス語"],["ko","韓国語"],["hi","ヒンディー語"],["","指定なし"]];
+const REGIONS = [["","指定なし"],["US","アメリカ"],["GB","イギリス"],["CA","カナダ"],["AU","オーストラリア"],["IN","インド"],["JP","日本"],["DE","ドイツ"],["FR","フランス"],["ES","スペイン"],["MX","メキシコ"],["BR","ブラジル"],["KR","韓国"],["PH","フィリピン"],["ID","インドネシア"]];
+const REGION_LANG = {US:"en",GB:"en",CA:"en",AU:"en",IN:"en",PH:"en",JP:"ja",DE:"de",FR:"fr",ES:"es",MX:"es",BR:"pt",KR:"ko",ID:""};
+
+let mode = "search", genre = "zukai";
+let items = [];           // 表示中の動画
+let nextToken = null, lastParams = null, view = "search";
+let saved = store.get("saved", {});
+
+/* 初期化 */
+LANGS.forEach(([v,n])=>{ const o=document.createElement("option"); o.value=v; o.textContent=n; $("lang").appendChild(o); });
+REGIONS.forEach(([v,n])=>{ const o=document.createElement("option"); o.value=v; o.textContent=n; $("region").appendChild(o); });
+GENRES.forEach(g=>{
+  const b=document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=g.name; b.dataset.id=g.id;
+  b.addEventListener("click", ()=>{ genre=g.id; renderGenres(); fillQuery(); });
+  $("genres").appendChild(b);
+});
+const prefs = store.get("prefs", {});
+$("lang").value = prefs.lang ?? "en";
+$("region").value = prefs.region ?? "";
+["cat","period","dur","maxSubs","sort"].forEach(k=>{ if(prefs[k]!=null) $(k).value = prefs[k]; });
+if(prefs.genre) genre = prefs.genre;
+const key0 = store.get("key", "");
+$("apiKey").value = key0;
+$("guide").open = !key0;
+keyState();
+renderGenres(); fillQuery(); setMode(prefs.mode || "search"); renderQuota(); renderSavedCount();
+
+function savePrefs(){ store.set("prefs", {lang:$("lang").value, region:$("region").value, cat:$("cat").value, period:$("period").value, dur:$("dur").value, maxSubs:$("maxSubs").value, sort:$("sort").value, genre, mode}); }
+function renderGenres(){ [...$("genres").children].forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.id===genre))); }
+function fillQuery(){
+  const g = GENRES.find(x=>x.id===genre); if(!g || g.id==="free"){ $("q").focus(); return; }
+  const l = $("lang").value || "en";
+  $("q").value = g.q[l] || g.q.en;
+}
+function keyState(){ $("keyState").textContent = store.get("key","") ? "キー保存済み。この端末のブラウザ内にだけ保存されています。" : "キーはこの端末のブラウザ内にだけ保存されます。"; }
+$("saveKey").addEventListener("click", ()=>{ store.set("key", $("apiKey").value.trim()); keyState(); if(store.get("key","")) $("guide").open = false; });
+$("lang").addEventListener("change", ()=>{ if(genre!=="free") fillQuery(); });
+$("region").addEventListener("change", ()=>{ const r=$("region").value; if(r && REGION_LANG[r]!==undefined && mode==="search"){ $("lang").value = REGION_LANG[r]; if(genre!=="free") fillQuery(); } });
+$("q").addEventListener("input", ()=>{ genre="free"; renderGenres(); });
+$("modeSearch").addEventListener("click", ()=>setMode("search"));
+$("modeChart").addEventListener("click", ()=>setMode("chart"));
+function setMode(m){
+  mode=m;
+  $("modeSearch").setAttribute("aria-pressed", String(m==="search"));
+  $("modeChart").setAttribute("aria-pressed", String(m==="chart"));
+  $("genreBox").hidden = $("qBox").hidden = $("searchOpts").hidden = m==="chart";
+  $("lang").disabled = m==="chart";
+  $("regionHint").textContent = m==="chart" ? "急上昇は国ごとのランキングです（国の指定が必要、上位最大200本）。キーワードやジャンルでは絞れません。" : "海外の動画を探すときは「言語」が一番効きます。国は「その国で見られる動画」という意味です。";
+  if(m==="chart" && !$("region").value) $("region").value = "US";
+  $("cost").textContent = m==="chart" ? "1回 約2ポイント" : "1回 約102ポイント（1日 約90回まで）";
+}
+
+/* 使用量の目安（太平洋時間の日付で集計） */
+function ptDate(){ return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"}); }
+function addQuota(n){ const q=store.get("quota",{d:"",u:0}); if(q.d!==ptDate()){ q.d=ptDate(); q.u=0; } q.u+=n; store.set("quota",q); renderQuota(); }
+function renderQuota(){ const q=store.get("quota",{d:"",u:0}); const u = q.d===ptDate()?q.u:0; $("quota").textContent = "今日の使用量 目安 "+u.toLocaleString()+" / 10,000"; }
+
+/* API */
+async function api(path, params){
+  const key = store.get("key","") || $("apiKey").value.trim();
+  if(!key) throw {msg:"APIキーが入っていません。上の「はじめに」の手順でキーを作り、左の欄に貼り付けて「保存」を押してください。"};
+  const u = new URL("https://www.googleapis.com/youtube/v3/"+path);
+  Object.entries(params).forEach(([k,v])=>{ if(v!=="" && v!=null) u.searchParams.set(k,v); });
+  u.searchParams.set("key", key);
+  let res;
+  try{ res = await fetch(u); }catch(e){ throw {msg:"YouTubeにつながりませんでした。インターネット接続を確認してください。"}; }
+  const j = await res.json().catch(()=>({}));
+  if(!res.ok){
+    const reason = j.error?.errors?.[0]?.reason || j.error?.status || "";
+    const map = {
+      quotaExceeded:"今日の無料枠を使い切りました。日本時間の17時（夏は16時）にリセットされます。",
+      keyInvalid:"APIキーが正しくないようです。コピーし直して貼り付けてください。",
+      API_KEY_INVALID:"APIキーが正しくないようです。コピーし直して貼り付けてください。",
+      accessNotConfigured:"このキーのプロジェクトで「YouTube Data API v3」が有効になっていません。手順3をやり直してください（有効にしてから数分かかることがあります）。",
+      SERVICE_DISABLED:"このキーのプロジェクトで「YouTube Data API v3」が有効になっていません。手順3をやり直してください（有効にしてから数分かかることがあります）。",
+      ipRefererBlocked:"キーに「アプリケーションの制限」がかかっています。手順5のとおり「なし」にしてください。",
+      API_KEY_HTTP_REFERRER_BLOCKED:"キーに「アプリケーションの制限」がかかっています。手順5のとおり「なし」にしてください。",
+      chartNotFound:"この国とカテゴリの組み合わせでは急上昇ランキングがありません。カテゴリを「指定なし」にしてみてください。",
+      invalidRegionCode:"この国は指定できません。別の国を選んでください。"
+    };
+    throw {msg: map[reason] || ("YouTubeからエラーが返りました: "+(j.error?.message || res.status))};
+  }
+  return j;
+}
+
+function parseDur(s){ const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s||""); if(!m) return 0; return (+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0); }
+
+async function enrich(videos){
+  // videos: videos.list の結果。チャンネル情報を付ける
+  const chIds = [...new Set(videos.map(v=>v.snippet.channelId))];
+  const chMap = {};
+  if(chIds.length){
+    const c = await api("channels", {part:"statistics,snippet", id: chIds.join(","), maxResults:50}); addQuota(1);
+    (c.items||[]).forEach(ch=>{ chMap[ch.id] = ch; });
+  }
+  const now = Date.now();
+  return videos.map(v=>{
+    const ch = chMap[v.snippet.channelId];
+    const views = +v.statistics.viewCount || 0;
+    const subsHidden = ch?.statistics?.hiddenSubscriberCount;
+    const subs = subsHidden ? null : (+ch?.statistics?.subscriberCount || 0);
+    const days = Math.max(1, (now - new Date(v.snippet.publishedAt))/86400000);
+    const likes = v.statistics.likeCount!=null ? +v.statistics.likeCount : null;
+    const t = v.snippet.thumbnails || {};
+    return {
+      id:v.id, title:v.snippet.title, channel:v.snippet.channelTitle, channelId:v.snippet.channelId,
+      published:v.snippet.publishedAt, views, subs, likes,
+      comments: v.statistics.commentCount!=null ? +v.statistics.commentCount : null,
+      dur: parseDur(v.contentDetails?.duration),
+      ratio: subs ? views/subs : null, perDay: views/days,
+      likeRate: likes!=null && views ? likes/views : null,
+      thumb:(t.medium||t.high||t.default||{}).url, big:(t.maxres||t.standard||t.high||t.medium||{}).url,
+      lang: v.snippet.defaultAudioLanguage || v.snippet.defaultLanguage || ""
+    };
+  });
+}
+
+function filterLocal(list){
+  const ms = +$("maxSubs").value;
+  const d = $("dur").value;
+  return list.filter(x=>{
+    if(ms && (x.subs==null || x.subs>ms)) return false;
+    if(mode==="search" || lastParams?.mode==="search"){
+      if(d==="noshort" && x.dur<=180) return false;
+      if(d==="short" && x.dur>180) return false;
+    }
+    return true;
+  });
+}
+
+async function run(more){
+  $("error").hidden = true;
+  $("go").disabled = true; $("more").disabled = true;
+  $("go").textContent = "探しています…";
+  try{
+    let params;
+    if(more){ params = lastParams; }
+    else{
+      savePrefs();
+      if(mode==="search"){
+        const days = +$("period").value;
+        const d = $("dur").value;
+        const q = $("q").value.trim();
+        if(!q) throw {msg:"キーワードを入れるか、ジャンルを選んでください。"};
+        params = {mode:"search", q, order:"viewCount", relevanceLanguage:$("lang").value, regionCode:$("region").value,
+          videoCategoryId:$("cat").value, videoDuration: d==="medium"?"medium": d==="long"?"long": d==="short"?"short":"",
+          publishedAfter: days ? new Date(Date.now()-days*86400000).toISOString().replace(/\.\d+Z$/,"Z") : ""};
+      }else{
+        if(!$("region").value) throw {msg:"急上昇は国を選んでください。"};
+        params = {mode:"chart", regionCode:$("region").value, videoCategoryId:$("cat").value};
+      }
+      lastParams = params; items = []; nextToken = null;
+    }
+    let vids, token;
+    if(params.mode==="search"){
+      const s = await api("search", {part:"snippet", type:"video", maxResults:50, q:params.q, order:params.order,
+        relevanceLanguage:params.relevanceLanguage, regionCode:params.regionCode, videoCategoryId:params.videoCategoryId,
+        videoDuration:params.videoDuration, publishedAfter:params.publishedAfter, pageToken: more?nextToken:""});
+      addQuota(100);
+      token = s.nextPageToken || null;
+      const ids = (s.items||[]).map(i=>i.id.videoId).filter(Boolean);
+      if(ids.length){ const v = await api("videos", {part:"snippet,statistics,contentDetails", id:ids.join(",")}); addQuota(1); vids = v.items||[]; }
+      else vids = [];
+    }else{
+      const v = await api("videos", {part:"snippet,statistics,contentDetails", chart:"mostPopular", regionCode:params.regionCode,
+        videoCategoryId:params.videoCategoryId, maxResults:50, pageToken: more?nextToken:"", hl:"ja"});
+      addQuota(1);
+      token = v.nextPageToken || null; vids = v.items||[];
+    }
+    const got = await enrich(vids);
+    const seen = new Set(items.map(x=>x.id));
+    const fresh = got.filter(x=>!seen.has(x.id));
+    items = items.concat(fresh);
+    nextToken = token;
+    lastFetched = (lastFetched||0) + got.length;
+    showView("search");
+    if(!more) collapsePanel();
+  }catch(e){
+    $("error").textContent = e.msg || String(e);
+    $("error").hidden = false;
+    console.error(e);
+  }finally{
+    $("go").disabled = false; $("more").disabled = false; $("go").textContent = "探す";
+  }
+}
+let lastFetched = 0;
+$("go").addEventListener("click", ()=>{ lastFetched = 0; run(false); });
+$("more").addEventListener("click", ()=>run(true));
+$("sort").addEventListener("change", ()=>{ savePrefs(); render(); });
+$("maxSubs").addEventListener("change", ()=>{ savePrefs(); render(); });
+
+/* 表示 */
+function fmt(n){
+  if(n==null) return "—";
+  if(n>=1e8) return (n/1e8).toFixed(n>=1e9?0:1).replace(/\.0$/,"")+"億";
+  if(n>=1e4) return (n/1e4).toFixed(n>=1e5?0:1).replace(/\.0$/,"")+"万";
+  return Math.round(n).toLocaleString();
+}
+function ago(iso){
+  const d = (Date.now()-new Date(iso))/86400000;
+  if(d<1) return Math.max(1,Math.round(d*24))+"時間前";
+  if(d<30) return Math.round(d)+"日前";
+  if(d<365) return Math.round(d/30)+"か月前";
+  return (d/365).toFixed(1).replace(/\.0$/,"")+"年前";
+}
+function durStr(s){ const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); }
+function sorted(list){
+  const k = $("sort").value;
+  const val = x => k==="ratio"?(x.ratio??-1): k==="perDay"?x.perDay: k==="views"?x.views: k==="like"?(x.likeRate??-1): +new Date(x.published);
+  return list.slice().sort((a,b)=>val(b)-val(a));
+}
+
+function card(x){
+  const el = document.createElement("article"); el.className="card";
+  const th = document.createElement("button"); th.className="thumb"; th.type="button"; th.title="サムネを大きく見る";
+  const img = document.createElement("img"); img.loading="lazy"; img.alt=""; img.src = x.thumb || ""; th.appendChild(img);
+  const du = document.createElement("span"); du.className="dur"; du.textContent = durStr(x.dur); th.appendChild(du);
+  if(x.ratio!=null && x.ratio>=3){
+    const b = document.createElement("span"); b.className = "badge "+(x.ratio>=10?"b-hot":"b-up");
+    b.textContent = x.ratio>=10 ? "大当たり 登録者の"+fmt(x.ratio)+"倍" : "伸びてる 登録者の"+x.ratio.toFixed(1)+"倍";
+    th.appendChild(b);
+  }
+  th.addEventListener("click", ()=>{ $("lbImg").src = x.big || x.thumb; $("lbTitle").textContent = x.title;
+    $("lbStats").textContent = x.channel+" ・ 登録者 "+(x.subs==null?"非公開":fmt(x.subs))+" ・ "+fmt(x.views)+"回再生 ・ "+ago(x.published);
+    $("lbYt").href = "https://www.youtube.com/watch?v="+encodeURIComponent(x.id);
+    $("lbTr").href = "https://translate.google.com/?sl=auto&tl=ja&op=translate&text="+encodeURIComponent(x.title);
+    $("lb").hidden=false; });
+  el.appendChild(th);
+
+  const body = document.createElement("div"); body.className="body";
+  const a = document.createElement("a"); a.className="title"; a.href="https://www.youtube.com/watch?v="+encodeURIComponent(x.id); a.target="_blank"; a.rel="noopener"; a.textContent = x.title; a.title = x.title;
+  body.appendChild(a);
+  const ch = document.createElement("div"); ch.className="ch";
+  const ca = document.createElement("a"); ca.href="https://www.youtube.com/channel/"+encodeURIComponent(x.channelId); ca.target="_blank"; ca.rel="noopener"; ca.textContent = x.channel;
+  const cs = document.createElement("span"); cs.textContent = "登録者 "+(x.subs==null?"非公開":fmt(x.subs));
+  const cd = document.createElement("span"); cd.textContent = ago(x.published);
+  ch.append(ca, cs, cd); body.appendChild(ch);
+
+  const st = document.createElement("div"); st.className="stats";
+  const mk = (val, lab, keyCls)=>{ const s=document.createElement("div"); s.className="stat"+(keyCls?" key":""); const b=document.createElement("b"); b.textContent=val; const sp=document.createElement("span"); sp.textContent=lab; s.append(b,sp); return s; };
+  st.append(
+    mk(fmt(x.views), "再生数"),
+    mk(x.ratio==null?"—":(x.ratio>=10?fmt(x.ratio):x.ratio.toFixed(1))+"倍", "登録者比", true),
+    mk(fmt(x.perDay), "1日あたり")
+  );
+  body.appendChild(st);
+
+  const ac = document.createElement("div"); ac.className="actions";
+  const tr = document.createElement("a"); tr.className="tr"; tr.target="_blank"; tr.rel="noopener";
+  tr.href = "https://translate.google.com/?sl=auto&tl=ja&op=translate&text="+encodeURIComponent(x.title); tr.textContent = "タイトルを翻訳";
+  const lk = document.createElement("span"); lk.className="tr"; lk.textContent = x.likeRate==null ? "" : "高評価率 "+(x.likeRate*100).toFixed(1)+"%";
+  const star = document.createElement("button"); star.type="button"; star.className="star"; star.textContent="★"; star.title="保存";
+  const setStar = ()=>star.setAttribute("aria-pressed", String(!!saved[x.id]));
+  setStar();
+  star.addEventListener("click", ()=>{ if(saved[x.id]) delete saved[x.id]; else saved[x.id] = Object.assign({savedAt:new Date().toISOString()}, x); store.set("saved", saved); setStar(); renderSavedCount(); if(view==="saved") render(); });
+  ac.append(tr, lk, star); body.appendChild(ac);
+  el.appendChild(body);
+  return el;
+}
+
+function currentList(){ return view==="saved" ? Object.values(saved) : filterLocal(items); }
+function render(){
+  const list = sorted(currentList());
+  const g = $("grid"); g.textContent = "";
+  list.forEach(x=>g.appendChild(card(x)));
+  const has = view==="saved" ? true : (items.length>0 || lastParams);
+  $("empty").hidden = view==="saved" || !!lastParams;
+  $("resultBar").hidden = !has;
+  if(view==="saved"){
+    $("status").textContent = list.length ? "保存した動画 "+list.length+"本" : "まだ保存した動画はありません。気になる動画の★を押すとここに残ります。";
+    $("more").hidden = true;
+  }else{
+    const hidden = items.length - list.length;
+    $("status").textContent = list.length+"本を表示" + (hidden>0 ? "（条件で"+hidden+"本を除外）" : "") + (lastParams?.mode==="chart" ? " / 急上昇 "+($("region").selectedOptions[0]?.textContent||"") : "");
+    if(!list.length && lastParams) $("status").textContent += "。見つかりませんでした。期間を広げるか、登録者数の指定を外してみてください。";
+    $("more").hidden = !nextToken;
+    $("more").textContent = lastParams?.mode==="chart" ? "もっと読み込む（約2ポイント）" : "もっと読み込む（約102ポイント）";
+  }
+}
+function showView(v){
+  view = v;
+  $("tabSearch").setAttribute("aria-selected", String(v==="search"));
+  $("tabSaved").setAttribute("aria-selected", String(v==="saved"));
+  render();
+}
+function renderSavedCount(){ $("savedCount").textContent = Object.keys(saved).length; }
+$("tabSearch").addEventListener("click", ()=>showView("search"));
+$("tabSaved").addEventListener("click", ()=>showView("saved"));
+$("lb").addEventListener("click", e=>{ if(!e.target.closest("a")) $("lb").hidden = true; });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") $("lb").hidden = true; });
+
+/* スマホ: 検索後は条件をたたむ */
+const narrow = window.matchMedia("(max-width:860px)");
+function summaryText(){
+  if(lastParams?.mode==="chart") return "急上昇 ・ "+($("region").selectedOptions[0]?.textContent||"");
+  const parts = [$("q").value, $("lang").selectedOptions[0]?.textContent, $("period").selectedOptions[0]?.textContent];
+  return parts.filter(Boolean).join(" ・ ");
+}
+function collapsePanel(){ if(!narrow.matches) return; $("summaryText").textContent = summaryText(); $("panel").classList.add("collapsed"); window.scrollTo({top:0,behavior:"smooth"}); }
+$("openPanel").addEventListener("click", ()=>{ $("panel").classList.remove("collapsed"); });
+/* 表示切替 */
+function setWall(on){ $("grid").classList.toggle("wall", on); $("vWall").setAttribute("aria-pressed", String(on)); $("vDetail").setAttribute("aria-pressed", String(!on)); store.set("wall", on); }
+$("vDetail").addEventListener("click", ()=>setWall(false));
+$("vWall").addEventListener("click", ()=>setWall(true));
+setWall(store.get("wall", false));
+
+/* CSV */
+$("csv").addEventListener("click", ()=>{
+  const list = sorted(currentList());
+  const head = ["タイトル","チャンネル","登録者","再生数","登録者比","1日あたり再生","高評価率","長さ(秒)","公開日","URL"];
+  const esc = v => { const s = v==null?"":String(v); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const rows = list.map(x=>[x.title,x.channel,x.subs,x.views,x.ratio?.toFixed(2),Math.round(x.perDay),x.likeRate!=null?(x.likeRate*100).toFixed(2)+"%":"",x.dur,x.published.slice(0,10),"https://www.youtube.com/watch?v="+x.id].map(esc).join(","));
+  const blob = new Blob(["﻿"+head.join(",")+"\n"+rows.join("\n")], {type:"text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = "youtube_research_"+new Date().toISOString().slice(0,10)+".csv"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+});
+})();
+</script>
+</body>
+</html>
