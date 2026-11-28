@@ -46,7 +46,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:4px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.mode{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mode{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .mode button{border:0;background:transparent;color:var(--ink);padding:8px;cursor:pointer;font:inherit;font-weight:700}
 .mode button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
@@ -175,6 +175,7 @@ details.guide li{margin:6px 0}
 
   <div class="mode" role="group" aria-label="探し方">
     <button type="button" id="modeSearch" aria-pressed="true">キーワード</button>
+    <button type="button" id="modeTop" aria-pressed="false">カテゴリ上位</button>
     <button type="button" id="modeChart" aria-pressed="false">急上昇</button>
   </div>
 
@@ -216,6 +217,12 @@ details.guide li{margin:6px 0}
       <option value="15">ペットと動物</option>
       <option value="20">ゲーム</option>
     </select>
+  </div>
+
+  <div class="field" id="exBox">
+    <span class="lbl">除外するカテゴリ</span>
+    <div class="chips" id="excl"></div>
+    <p class="hint">緑になっているカテゴリの動画は結果に出しません。</p>
   </div>
 
   <div class="row2" id="searchOpts">
@@ -262,9 +269,10 @@ details.guide li{margin:6px 0}
     <span class="status grow" id="status"></span>
     <label class="lbl" for="sort">並べ替え</label>
     <select id="sort">
+      <option value="views">再生数</option>
+      <option value="rank">YouTubeの順位</option>
       <option value="ratio">登録者比（伸び率）</option>
       <option value="perDay">1日あたり再生</option>
-      <option value="views">再生数</option>
       <option value="date">新しい順</option>
       <option value="like">高評価率</option>
     </select>
@@ -329,7 +337,7 @@ GENRES.forEach(g=>{
 const prefs = store.get("prefs", {});
 $("lang").value = prefs.lang ?? "en";
 $("region").value = prefs.region ?? "";
-["cat","period","dur","maxSubs","sort"].forEach(k=>{ if(prefs[k]!=null) $(k).value = prefs[k]; });
+["cat","period","dur","maxSubs","sort"].forEach(k=>{ if(prefs[k]!=null && (k!=="sort" || prefs.v2)) $(k).value = prefs[k]; });
 if(prefs.genre) genre = prefs.genre;
 const key0 = store.get("key", "");
 $("apiKey").value = key0;
@@ -337,7 +345,7 @@ $("guide").open = !key0;
 keyState();
 renderGenres(); fillQuery(); setMode(prefs.mode || "search"); renderQuota(); renderSavedCount();
 
-function savePrefs(){ store.set("prefs", {lang:$("lang").value, region:$("region").value, cat:$("cat").value, period:$("period").value, dur:$("dur").value, maxSubs:$("maxSubs").value, sort:$("sort").value, genre, mode}); }
+function savePrefs(){ store.set("prefs", {lang:$("lang").value, region:$("region").value, cat:$("cat").value, period:$("period").value, dur:$("dur").value, maxSubs:$("maxSubs").value, sort:$("sort").value, genre, mode, v2:true}); }
 function renderGenres(){ [...$("genres").children].forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.id===genre))); }
 function fillQuery(){
   const g = GENRES.find(x=>x.id===genre); if(!g || g.id==="free"){ $("q").focus(); return; }
@@ -350,19 +358,33 @@ $("lang").addEventListener("change", ()=>{ if(genre!=="free") fillQuery(); });
 $("region").addEventListener("change", ()=>{ const r=$("region").value; if(r && REGION_LANG[r]!==undefined && mode==="search"){ $("lang").value = REGION_LANG[r]; if(genre!=="free") fillQuery(); } });
 $("q").addEventListener("input", ()=>{ genre="free"; renderGenres(); });
 $("modeSearch").addEventListener("click", ()=>setMode("search"));
-$("modeChart").addEventListener("click", ()=>setMode("chart"));
+$("modeChart").addEventListener("click", ()=>{ setMode("chart"); $("sort").value="rank"; });
+$("modeTop").addEventListener("click", ()=>{ setMode("top"); $("sort").value="views"; });
+$("modeSearch").addEventListener("click", ()=>{ $("sort").value="views"; });
 function setMode(m){
   mode=m;
   $("modeSearch").setAttribute("aria-pressed", String(m==="search"));
   $("modeChart").setAttribute("aria-pressed", String(m==="chart"));
-  $("genreBox").hidden = $("qBox").hidden = $("searchOpts").hidden = m==="chart";
+  $("modeTop").setAttribute("aria-pressed", String(m==="top"));
+  $("genreBox").hidden = $("qBox").hidden = m!=="search";
+  $("searchOpts").hidden = m==="chart";
   $("lang").disabled = m==="chart";
-  $("regionHint").textContent = m==="chart" ? "急上昇は国ごとのランキングです（国の指定が必要、上位最大200本）。キーワードやジャンルでは絞れません。" : "海外の動画を探すときは「言語」が一番効きます。国は「その国で見られる動画」という意味です。";
+  $("regionHint").textContent = m==="chart" ? "急上昇は国ごとのランキングです（国の指定が必要、上位最大200本）。キーワードやジャンルでは絞れません。" : m==="top" ? "カテゴリと期間を選ぶと、その中で再生数の多い順に並びます（YouTube検索の再生数順なので、完全なランキングではなく目安です）。言語で国内・海外を切り替えられます。" : "海外の動画を探すときは「言語」が一番効きます。国は「その国で見られる動画」という意味です。";
   if(m==="chart" && !$("region").value) $("region").value = "US";
   [...$("cat").options].forEach(o=>{ if(o.dataset.nochart){ o.disabled = m==="chart"; o.textContent = o.textContent.replace(/（急上昇では使えません）$/,"") + (m==="chart" ? "（急上昇では使えません）" : ""); } });
   if(m==="chart" && $("cat").selectedOptions[0]?.disabled) $("cat").value = "";
   $("cost").textContent = m==="chart" ? "1回 約2ポイント" : "1回 約102ポイント（1日 約90回まで）";
 }
+
+/* 除外カテゴリ */
+const EXCL = [["24","エンタメ・芸能"],["10","音楽"],["23","コメディ"],["20","ゲーム"],["17","スポーツ"],["25","ニュース・政治"],["22","ブログ"]];
+const excluded = new Set(store.get("excl", ["24","10"]));
+EXCL.forEach(([id,name])=>{
+  const b=document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=name;
+  const upd=()=>b.setAttribute("aria-pressed", String(excluded.has(id)));
+  b.addEventListener("click", ()=>{ excluded.has(id)?excluded.delete(id):excluded.add(id); store.set("excl",[...excluded]); upd(); if(lastParams) render(); });
+  upd(); $("excl").appendChild(b);
+});
 
 /* 使用量の目安（太平洋時間の日付で集計） */
 function ptDate(){ return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"}); }
@@ -425,6 +447,7 @@ async function enrich(videos){
       ratio: subs ? views/subs : null, perDay: views/days,
       likeRate: likes!=null && views ? likes/views : null,
       thumb:(t.medium||t.high||t.default||{}).url, big:(t.maxres||t.standard||t.high||t.medium||{}).url,
+      cat: v.snippet.categoryId || "",
       lang: v.snippet.defaultAudioLanguage || v.snippet.defaultLanguage || ""
     };
   });
@@ -435,7 +458,8 @@ function filterLocal(list){
   const d = $("dur").value;
   return list.filter(x=>{
     if(ms && (x.subs==null || x.subs>ms)) return false;
-    if(mode==="search" || lastParams?.mode==="search"){
+    if(excluded.has(x.cat)) return false;
+    if(lastParams?.mode!=="chart"){
       if(d==="noshort" && x.dur<=180) return false;
       if(d==="short" && x.dur>180) return false;
     }
@@ -452,12 +476,12 @@ async function run(more){
     if(more){ params = lastParams; }
     else{
       savePrefs();
-      if(mode==="search"){
+      if(mode==="search" || mode==="top"){
         const days = +$("period").value;
         const d = $("dur").value;
-        const q = $("q").value.trim();
-        if(!q) throw {msg:"キーワードを入れるか、ジャンルを選んでください。"};
-        params = {mode:"search", q, order:"viewCount", relevanceLanguage:$("lang").value, regionCode:$("region").value,
+        const q = mode==="top" ? "" : $("q").value.trim();
+        if(mode==="search" && !q) throw {msg:"キーワードを入れるか、ジャンルを選んでください。"};
+        params = {mode, q, order:"viewCount", relevanceLanguage:$("lang").value, regionCode:$("region").value,
           videoCategoryId:$("cat").value, videoDuration: d==="medium"?"medium": d==="long"?"long": d==="short"?"short":"",
           publishedAfter: days ? new Date(Date.now()-days*86400000).toISOString().replace(/\.\d+Z$/,"Z") : ""};
       }else{
@@ -467,7 +491,7 @@ async function run(more){
       lastParams = params; items = []; nextToken = null;
     }
     let vids, token;
-    if(params.mode==="search"){
+    if(params.mode!=="chart"){
       const s = await api("search", {part:"snippet", type:"video", maxResults:50, q:params.q, order:params.order,
         relevanceLanguage:params.relevanceLanguage, regionCode:params.regionCode, videoCategoryId:params.videoCategoryId,
         videoDuration:params.videoDuration, publishedAfter:params.publishedAfter, pageToken: more?nextToken:""});
@@ -481,10 +505,18 @@ async function run(more){
         videoCategoryId:params.videoCategoryId, maxResults:50, pageToken: more?nextToken:"", hl:"ja"});
       addQuota(1);
       token = v.nextPageToken || null; vids = v.items||[];
+      // 除外で数が減ったら、急上昇は安いので続きを自動で読む
+      let pages = 1;
+      while(token && pages < 4 && vids.filter(x=>!excluded.has(x.snippet.categoryId)).length < 25){
+        const v2 = await api("videos", {part:"snippet,statistics,contentDetails", chart:"mostPopular", regionCode:params.regionCode,
+          videoCategoryId:params.videoCategoryId, maxResults:50, pageToken: token, hl:"ja"});
+        addQuota(1); pages++; token = v2.nextPageToken || null; vids = vids.concat(v2.items||[]);
+      }
     }
     const got = await enrich(vids);
     const seen = new Set(items.map(x=>x.id));
     const fresh = got.filter(x=>!seen.has(x.id));
+    fresh.forEach((x,i)=>{ x.rank = items.length + i + 1; });
     items = items.concat(fresh);
     nextToken = token;
     lastFetched = (lastFetched||0) + got.length;
@@ -521,7 +553,7 @@ function ago(iso){
 function durStr(s){ const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); }
 function sorted(list){
   const k = $("sort").value;
-  const val = x => k==="ratio"?(x.ratio??-1): k==="perDay"?x.perDay: k==="views"?x.views: k==="like"?(x.likeRate??-1): +new Date(x.published);
+  const val = x => k==="ratio"?(x.ratio??-1): k==="perDay"?x.perDay: k==="views"?x.views: k==="rank"?-(x.rank||9999): k==="like"?(x.likeRate??-1): +new Date(x.published);
   return list.slice().sort((a,b)=>val(b)-val(a));
 }
 
@@ -591,7 +623,7 @@ function render(){
     $("more").hidden = true;
   }else{
     const hidden = items.length - list.length;
-    $("status").textContent = list.length+"本を表示" + (hidden>0 ? "（条件で"+hidden+"本を除外）" : "") + (lastParams?.mode==="chart" ? " / 急上昇 "+($("region").selectedOptions[0]?.textContent||"") : "");
+    $("status").textContent = list.length+"本を表示" + (hidden>0 ? "（条件で"+hidden+"本を除外）" : "") + (lastParams?.mode==="chart" ? " / 急上昇 "+($("region").selectedOptions[0]?.textContent||"") : lastParams?.mode==="top" ? " / カテゴリ上位 "+($("cat").selectedOptions[0]?.textContent||"") : "");
     if(!list.length && lastParams) $("status").textContent += "。見つかりませんでした。期間を広げるか、登録者数の指定を外してみてください。";
     $("more").hidden = !nextToken;
     $("more").textContent = lastParams?.mode==="chart" ? "もっと読み込む（約2ポイント）" : "もっと読み込む（約102ポイント）";
@@ -613,6 +645,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") $("lb").hidden = 
 const narrow = window.matchMedia("(max-width:860px)");
 function summaryText(){
   if(lastParams?.mode==="chart") return "急上昇 ・ "+($("region").selectedOptions[0]?.textContent||"");
+  if(lastParams?.mode==="top") return "カテゴリ上位 ・ "+[$("cat").selectedOptions[0]?.textContent, $("lang").selectedOptions[0]?.textContent, $("period").selectedOptions[0]?.textContent].join(" ・ ");
   const parts = [$("q").value, $("lang").selectedOptions[0]?.textContent, $("period").selectedOptions[0]?.textContent];
   return parts.filter(Boolean).join(" ・ ");
 }
